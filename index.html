@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IAs grátis</title>
+<meta name="description" content="Chat para conversar com Gemini, OpenRouter (modelos grátis), Groq e outros provedores compatíveis com OpenAI, usando suas próprias chaves.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0f0d,#e9f5ef);--mut:light-dark(#4b5a53,#9fb8ac);
+--em:#00a86b;--emd:light-dark(#007a4e,#2fd49a);--pk:light-dark(#ffd6e0,#3a1d26);--pki:light-dark(#4a1222,#ffd6e0);
+--card:light-dark(#f2f7f4,#0b2219);--line:light-dark(#d5e2db,#1d3b2f);--err:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--emd);outline-offset:2px}
+.app{height:100dvh;display:flex;flex-direction:column;max-width:900px;margin:0 auto}
+header{background:var(--em);color:#04140d;padding:10px 14px calc(10px);padding-top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font-size:22px;font-weight:800;margin:0;flex:1;line-height:1.1}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto;gap:6px}
+header select,header .ib{height:44px;border-radius:10px;border:0;padding:0 10px;background:#fff;color:#04140d;font-size:16px}
+header .ib{width:44px;padding:0;display:grid;place-items:center;font-weight:800}
+.hb{height:40px;padding:0 14px;border-radius:999px;border:2px solid #04140d;background:transparent;color:#04140d;font-weight:600}
+.custom{display:none}
+.custom.on{display:block}
+.custom input{width:100%;height:40px;border-radius:10px;border:0;padding:0 10px;font-size:16px;background:#fff;color:#04140d}
+main{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:10px 12px;border-radius:14px;white-space:normal;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--pk);color:var(--pki);border-bottom-right-radius:4px}
+.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.tag{font-size:13px;color:var(--mut);margin-bottom:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag button{border:0;background:none;color:var(--emd);font-size:13px;padding:6px 4px;font-weight:600}
+.e{color:var(--err)}
+.msg p{margin:0 0 8px}.msg p:last-child{margin:0}
+pre{background:light-dark(#0b0f0d,#000);color:#e9f5ef;padding:10px;border-radius:8px;overflow-x:auto;font-size:14px;margin:6px 0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.empty{margin:auto 0;padding:18px;border-radius:14px;background:var(--pk);color:var(--pki)}
+.empty h2{margin:0 0 6px;font-size:24px;line-height:1.1}
+.empty ol{margin:8px 0 0;padding-left:20px}
+.empty button{margin-top:10px}
+footer{border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;background:var(--bg)}
+textarea{flex:1;resize:none;min-height:46px;max-height:160px;border-radius:12px;border:2px solid var(--line);background:var(--card);padding:10px;font-size:16px}
+.send{height:46px;min-width:76px;border-radius:12px;border:0;background:var(--em);color:#04140d;font-weight:800;padding:0 14px}
+.send.stop{background:var(--pk);color:var(--pki)}
+.pbtn{height:44px;border-radius:12px;border:2px solid var(--em);background:transparent;color:var(--emd);font-weight:700;padding:0 14px}
+.panel{position:fixed;inset:0;background:var(--bg);overflow-y:auto;display:none;z-index:5}
+.panel.on{display:block}
+.pin{max-width:720px;margin:0 auto;padding:16px;padding-top:max(16px,env(safe-area-inset-top))}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ph h2{flex:1;margin:0;font-size:28px;line-height:1.05}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;background:var(--card)}
+.box h3{margin:0 0 4px;font-size:18px}
+.box p{margin:4px 0 8px;color:var(--mut);font-size:15px}
+label{display:block;font-size:14px;font-weight:600;margin:8px 0 4px}
+.box input,.box textarea{width:100%;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
+.box textarea{height:80px;padding:8px 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ok{color:var(--emd);font-weight:600;font-size:14px}
+a{color:var(--emd)}
+.note{font-size:14px;color:var(--mut)}
+.warn{background:var(--pk);color:var(--pki);padding:10px 12px;border-radius:10px;font-size:14px;margin:8px 0}
+@media (prefers-reduced-motion:no-preference){.msg{animation:in .15s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="top">
+    <h1>IAs grátis</h1>
+    <button class="hb" id="bClear" type="button">Limpar</button>
+    <button class="hb" id="bCfg" type="button">Chaves</button>
+  </div>
+  <div class="pick">
+    <select id="prov" aria-label="Provedor"></select>
+    <select id="model" aria-label="Modelo"></select>
+    <button class="ib" id="bReload" type="button" aria-label="Atualizar lista de modelos" title="Atualizar lista de modelos">↻</button>
+  </div>
+  <div class="custom" id="mWrap"><input id="mManual" placeholder="Ou digite o nome de um modelo" autocomplete="off" aria-label="Nome do modelo digitado"></div>
+</header>
+<main id="chat" aria-live="polite"></main>
+<footer>
+  <textarea id="txt" rows="1" placeholder="Escreva sua mensagem" aria-label="Mensagem"></textarea>
+  <button class="send" id="bSend" type="button">Enviar</button>
+</footer>
+</div>
+
+<section class="panel" id="panel" aria-label="Chaves e configurações">
+<div class="pin">
+  <div class="ph"><h2>Suas chaves</h2><button class="pbtn" id="bClose" type="button">Voltar</button></div>
+  <p class="note">As chaves ficam só neste aparelho, neste navegador. Cada uma vai apenas para o site do próprio provedor quando você manda uma mensagem.</p>
+  <div class="warn" id="storeWarn" hidden>Este jeito de abrir o arquivo não deixou o navegador guardar nada. O app funciona, mas você vai precisar colar as chaves de novo cada vez que abrir.</div>
+  <div id="keys"></div>
+  <div class="box">
+    <h3>Outro provedor (compatível com OpenAI)</h3>
+    <p>Para testar um serviço que diga ser compatível com a API da OpenAI. Só use endereços em que você confia, porque a chave vai para esse endereço.</p>
+    <label for="cName">Nome</label><input id="cName" autocomplete="off" placeholder="Ex.: Meu provedor">
+    <label for="cUrl">Endereço base (base URL)</label><input id="cUrl" autocomplete="off" inputmode="url" placeholder="https://exemplo.com/v1">
+    <label for="cKey">Chave</label><input id="cKey" type="password" autocomplete="off" spellcheck="false">
+    <div class="row"><button class="pbtn" type="button" id="cSave">Salvar</button><button class="pbtn" type="button" id="cDel">Apagar</button><span class="ok" id="cOk"></span></div>
+  </div>
+  <div class="box">
+    <h3>Instrução fixa</h3>
+    <p>Vai junto com toda conversa, em qualquer provedor.</p>
+    <textarea id="sys" aria-label="Instrução fixa"></textarea>
+    <div class="row"><button class="pbtn" type="button" id="sSave">Salvar</button><span class="ok" id="sOk"></span></div>
+  </div>
+  <div class="box">
+    <h3>Apagar tudo deste aparelho</h3>
+    <p>Remove chaves, conversa e configurações guardadas.</p>
+    <button class="pbtn" type="button" id="bWipe">Apagar tudo</button> <span class="ok" id="wOk"></span>
+  </div>
+</div>
+</section>
+
+<script>
+{
+// ---------- armazenamento (pode falhar ao abrir como arquivo) ----------
+const mem = {};
+let storeOk = true;
+try { localStorage.setItem('__t','1'); localStorage.removeItem('__t'); } catch(e) { storeOk = false; }
+const get = (k, d) => { try { const v = storeOk ? localStorage.getItem('iag.'+k) : mem[k]; return v == null ? d : JSON.parse(v); } catch(e) { return d; } };
+const put = (k, v) => { const s = JSON.stringify(v); if (storeOk) { try { localStorage.setItem('iag.'+k, s); return; } catch(e) {} } mem[k] = s; };
+const del = k => { try { storeOk ? localStorage.removeItem('iag.'+k) : delete mem[k]; } catch(e) {} };
+
+// ---------- provedores ----------
+const P = {
+  gemini: {
+    name: 'Google Gemini', kind: 'gemini', base: 'https://generativelanguage.googleapis.com/v1beta',
+    keyUrl: 'https://aistudio.google.com/apikey',
+    steps: 'Entre com sua conta Google, toque em "Create API key" (Criar chave) e copie a chave.',
+    fallback: ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite']
+  },
+  openrouter: {
+    name: 'OpenRouter (grátis)', kind: 'openai', base: 'https://openrouter.ai/api/v1',
+    keyUrl: 'https://openrouter.ai/keys',
+    steps: 'Crie a conta, abra Keys e toque em "Create Key". Os modelos com ":free" no nome não cobram; sem créditos comprados o limite é de 50 mensagens por dia.',
+    fallback: ['openrouter/free']
+  },
+  groq: {
+    name: 'Groq', kind: 'openai', base: 'https://api.groq.com/openai/v1',
+    keyUrl: 'https://console.groq.com/keys',
+    steps: 'Crie a conta, abra API Keys e toque em "Create API Key". O plano grátis tem limite por minuto e por dia.',
+    fallback: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+  }
+};
+const custom = () => { const c = get('custom', null); return c && c.url ? { name: c.name || 'Outro provedor', kind: 'openai', base: c.url.replace(/\/+$/, ''), custom: true } : null; };
+const provs = () => { const o = { ...P }; const c = custom(); if (c) o.custom = c; return o; };
+const keyOf = id => id === 'custom' ? (get('custom', {}).key || '') : (get('key.' + id, '') || '');
+
+// ---------- elementos ----------
+const $ = id => document.getElementById(id);
+const prov = $('prov'), model = $('model'), chat = $('chat'), txt = $('txt'), bSend = $('bSend'), mManual = $('mManual');
+let busy = null; // AbortController enquanto responde
+let hist = get('hist', []);
+
+// ---------- texto seguro + markdown simples ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function md(s) {
+  const parts = String(s).split(/```/);
+  return parts.map((p, i) => {
+    if (i % 2) { const nl = p.indexOf('\n'); const code = nl >= 0 && /^[\w+-]*$/.test(p.slice(0, nl).trim()) ? p.slice(nl + 1) : p; return '<pre><code>' + esc(code.replace(/\n$/, '')) + '</code></pre>'; }
+    return esc(p).split(/\n{2,}/).map(b => b.trim() ? '<p>' + b
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>') + '</p>' : '').join('');
+  }).join('');
+}
+
+// ---------- tela da conversa ----------
+function emptyState() {
+  const has = Object.keys(provs()).some(id => keyOf(id));
+  chat.innerHTML = '<div class="empty"><h2>' + (has ? 'Pronto para conversar' : 'Comece colando uma chave') + '</h2>' +
+    (has ? '<p>Escolha o provedor e o modelo lá em cima e escreva sua mensagem. Dá para trocar de modelo no meio da conversa.</p>'
+         : '<ol><li>Toque em <strong>Chaves</strong>.</li><li>Abra o link do provedor e crie uma chave grátis.</li><li>Cole a chave, toque em Salvar e volte.</li></ol><button class="pbtn" type="button" id="bStart">Colar minha chave</button>') + '</div>';
+  const b = $('bStart'); if (b) b.addEventListener('click', openPanel);
+}
+function bubble(m, i) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (m.role === 'user' ? 'u' : 'a');
+  if (m.role === 'user') d.innerHTML = md(m.text);
+  else {
+    d.innerHTML = '<div class="tag"><span></span><button type="button">Copiar</button></div><div class="body"></div>';
+    d.querySelector('.tag span').textContent = m.label || '';
+    d.querySelector('.body').innerHTML = m.err ? '<p class="e">' + esc(m.text) + '</p>' : md(m.text);
+    d.querySelector('button').addEventListener('click', async ev => {
+      try { await navigator.clipboard.writeText(hist[i] ? hist[i].text : m.text); ev.target.textContent = 'Copiado'; }
+      catch (e) { ev.target.textContent = 'Não deu para copiar'; }
+      setTimeout(() => ev.target.textContent = 'Copiar', 1500);
+    });
+  }
+  return d;
+}
+function render() {
+  if (!hist.length) return emptyState();
+  chat.innerHTML = '';
+  hist.forEach((m, i) => chat.appendChild(bubble(m, i)));
+  chat.scrollTop = chat.scrollHeight;
+}
+
+// ---------- listas de modelos ----------
+function fillProv() {
+  const o = provs(), cur = get('prov', 'gemini');
+  prov.innerHTML = Object.entries(o).map(([id, p]) => '<option value="' + id + '">' + esc(p.name) + (keyOf(id) ? '' : ' (sem chave)') + '</option>').join('');
+  prov.value = o[cur] ? cur : 'gemini';
+}
+function fillModels(list, keep) {
+  const id = prov.value;
+  const want = keep || get('model.' + id, '');
+  model.innerHTML = list.map(m => '<option value="' + esc(m.id) + '">' + esc(m.label || m.id) + '</option>').join('') || '<option value="">Nenhum modelo</option>';
+  if (want && list.some(m => m.id === want)) model.value = want;
+}
+async function loadModels(force) {
+  const id = prov.value, p = provs()[id], key = keyOf(id);
+  const cache = get('models.' + id, null);
+  if (cache && !force) { fillModels(cache); return; }
+  fillModels((p.fallback || []).map(x => ({ id: x })));
+  if (!key && id !== 'openrouter') return;
+  model.disabled = true;
+  try {
+    let list = [];
+    if (p.kind === 'gemini') {
+      const r = await fetch(p.base + '/models?pageSize=1000', { headers: { 'x-goog-api-key': key } });
+      if (!r.ok) throw new Error(await errText(r));
+      const j = await r.json();
+      list = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini|gemma/i.test(m.name) && !/embed|tts|image|live|audio/i.test(m.name))
+        .map(m => ({ id: m.name.replace(/^models\//, ''), label: m.displayName ? m.displayName + ' · ' + m.name.replace(/^models\//, '') : m.name }));
+    } else if (id === 'openrouter') {
+      const r = await fetch(p.base + '/models');
+      if (!r.ok) throw new Error(await errText(r));
+      const j = await r.json();
+      list = (j.data || []).filter(m => /:free$/.test(m.id) || (m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0 && m.id !== 'openrouter/auto'))
+        .map(m => ({ id: m.id, label: (m.name || m.id).replace(/\s*\(free\)\s*$/i, '') + ' · grátis' }));
+    } else {
+      const r = await fetch(p.base + '/models', { headers: { Authorization: 'Bearer ' + key } });
+      if (!r.ok) throw new Error(await errText(r));
+      const j = await r.json();
+      list = (j.data || []).filter(m => m.active !== false && !/whisper|tts|orpheus|guard|embed|playai|distil/i.test(m.id)).map(m => ({ id: m.id }));
+    }
+    list.sort((a, b) => (a.label || a.id).localeCompare(b.label || b.id));
+    if (list.length) { put('models.' + id, list); fillModels(list); }
+  } catch (e) {
+    note('Não consegui buscar a lista de modelos de ' + p.name + ': ' + (e.message || e) + '. Fiquei com uma lista básica; você também pode digitar o nome do modelo.');
+  } finally { model.disabled = false; }
+}
+function note(t) { hist.push({ role: 'assistant', text: t, err: true, label: 'Aviso' }); put('hist', hist); render(); }
+
+async function errText(r) {
+  let msg = '';
+  try { const j = await r.json(); msg = (j.error && (j.error.message || j.error)) || j.message || ''; if (typeof msg !== 'string') msg = JSON.stringify(msg); } catch (e) {}
+  const hint = r.status === 401 || r.status === 403 ? 'chave recusada ou sem permissão'
+    : r.status === 429 ? 'limite grátis atingido; espere um pouco ou troque de modelo'
+    : r.status === 404 ? 'modelo não encontrado'
+    : r.status === 400 && /key/i.test(msg) ? 'chave inválida' : 'erro ' + r.status;
+  return hint + (msg ? ' (' + msg.slice(0, 200) + ')' : '');
+}
+
+// ---------- envio ----------
+const curModel = () => mManual.value.trim() || model.value;
+async function* sse(r) {
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+  for (;;) {
+    const { value, done } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
+      if (line.startsWith('data:')) { const d = line.slice(5).trim(); if (d && d !== '[DONE]') { try { yield JSON.parse(d); } catch (e) {} } }
+    }
+  }
+}
+async function send() {
+  if (busy) { busy.abort(); return; }
+  const text = txt.value.trim(); if (!text) return;
+  const id = prov.value, p = provs()[id], key = keyOf(id), mdl = curModel();
+  if (!key) { openPanel(); return; }
+  if (!mdl) { note('Escolha ou digite um modelo.'); return; }
+  txt.value = ''; grow();
+  hist.push({ role: 'user', text });
+  const a = { role: 'assistant', text: '', label: p.name + ' · ' + mdl };
+  hist.push(a); render();
+  const body = chat.lastElementChild.querySelector('.body');
+  body.innerHTML = '<p class="note">Pensando…</p>';
+  busy = new AbortController(); bSend.textContent = 'Parar'; bSend.classList.add('stop');
+  const past = hist.slice(0, -1).filter(m => !m.err && m.text).slice(-30);
+  const sys = get('sys', 'Responda em português do Brasil.');
+  let last = 0;
+  const show = () => { const now = Date.now(); if (now - last > 60) { last = now; body.innerHTML = md(a.text); chat.scrollTop = chat.scrollHeight; } };
+  try {
+    let r;
+    if (p.kind === 'gemini') {
+      const req = { contents: past.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })) };
+      if (sys.trim()) req.systemInstruction = { parts: [{ text: sys }] };
+      r = await fetch(p.base + '/models/' + encodeURIComponent(mdl) + ':streamGenerateContent?alt=sse', {
+        method: 'POST', signal: busy.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(req) });
+      if (!r.ok) throw new Error(await errText(r));
+      for await (const j of sse(r)) {
+        const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+        a.text += parts.filter(x => !x.thought).map(x => x.text || '').join(''); show();
+        if (j.promptFeedback && j.promptFeedback.blockReason) a.text += '\n\n(Resposta bloqueada pelo filtro do Google: ' + j.promptFeedback.blockReason + ')';
+      }
+    } else {
+      const msgs = (sys.trim() ? [{ role: 'system', content: sys }] : []).concat(past.map(m => ({ role: m.role, content: m.text })));
+      r = await fetch(p.base + '/chat/completions', {
+        method: 'POST', signal: busy.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+        body: JSON.stringify({ model: mdl, messages: msgs, stream: true }) });
+      if (!r.ok) throw new Error(await errText(r));
+      for await (const j of sse(r)) {
+        if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+        const d = ((j.choices || [])[0] || {}).delta || {};
+        a.text += d.content || ''; show();
+      }
+    }
+    if (!a.text) a.text = '(O modelo não mandou texto. Tente de novo ou troque de modelo.)';
+  } catch (e) {
+    if (e.name === 'AbortError') a.text += (a.text ? '\n\n' : '') + '(Parado por você.)';
+    else {
+      const net = e instanceof TypeError;
+      a.err = true;
+      a.text = (a.text ? a.text + '\n\n' : '') + (net
+        ? 'Não consegui falar com ' + p.name + '. Confira a internet. Se a internet está boa, este provedor pode não aceitar conversa direto do navegador' + (id === 'groq' ? ' (o Groq ainda não foi confirmado neste app); use o Gemini ou o OpenRouter.' : '.')
+        : 'Deu erro: ' + e.message);
+    }
+  } finally {
+    busy = null; bSend.textContent = 'Enviar'; bSend.classList.remove('stop');
+    put('hist', hist); render();
+  }
+}
+
+// ---------- painel de chaves ----------
+function drawKeys() {
+  $('keys').innerHTML = Object.entries(P).map(([id, p]) =>
+    '<div class="box"><h3>' + esc(p.name) + '</h3><p>' + esc(p.steps) + '</p><p><a href="' + p.keyUrl + '" target="_blank" rel="noopener noreferrer">Criar chave no site oficial</a></p>' +
+    '<label for="k_' + id + '">Chave</label><input id="k_' + id + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + (keyOf(id) ? 'Chave salva. Cole outra para trocar.' : 'Cole a chave aqui') + '">' +
+    '<div class="row"><button class="pbtn" type="button" data-save="' + id + '">Salvar</button><button class="pbtn" type="button" data-del="' + id + '">Apagar</button><span class="ok" id="ok_' + id + '">' + (keyOf(id) ? 'Chave salva' : '') + '</span></div></div>').join('');
+}
+function openPanel() {
+  drawKeys();
+  const c = get('custom', {}); $('cName').value = c.name || ''; $('cUrl').value = c.url || ''; $('cKey').value = ''; $('cKey').placeholder = c.key ? 'Chave salva. Cole outra para trocar.' : '';
+  $('sys').value = get('sys', 'Responda em português do Brasil.');
+  $('storeWarn').hidden = storeOk;
+  $('panel').classList.add('on');
+}
+function closePanel() { $('panel').classList.remove('on'); fillProv(); loadModels(false); render(); }
+
+$('keys').addEventListener('click', e => {
+  const s = e.target.dataset.save, d = e.target.dataset.del;
+  if (s) { const v = $('k_' + s).value.trim(); if (!v) return; put('key.' + s, v); del('models.' + s); $('k_' + s).value = ''; $('ok_' + s).textContent = 'Chave salva'; }
+  if (d) { del('key.' + d); del('models.' + d); $('ok_' + d).textContent = 'Chave apagada'; }
+});
+$('cSave').addEventListener('click', () => {
+  const url = $('cUrl').value.trim(); const old = get('custom', {});
+  if (!/^https:\/\//i.test(url)) { $('cOk').textContent = 'Use um endereço que comece com https://'; return; }
+  put('custom', { name: $('cName').value.trim(), url, key: $('cKey').value.trim() || old.key || '' }); del('models.custom');
+  $('cKey').value = ''; $('cOk').textContent = 'Salvo';
+});
+$('cDel').addEventListener('click', () => { del('custom'); del('models.custom'); $('cName').value = $('cUrl').value = $('cKey').value = ''; $('cOk').textContent = 'Apagado'; });
+$('sSave').addEventListener('click', () => { put('sys', $('sys').value); $('sOk').textContent = 'Salvo'; });
+$('bWipe').addEventListener('click', () => {
+  try { if (storeOk) Object.keys(localStorage).filter(k => k.startsWith('iag.')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  for (const k in mem) delete mem[k];
+  hist = []; drawKeys(); $('wOk').textContent = 'Tudo apagado';
+});
+$('bClose').addEventListener('click', closePanel);
+$('bCfg').addEventListener('click', openPanel);
+$('bClear').addEventListener('click', () => { if (busy) busy.abort(); hist = []; put('hist', hist); render(); });
+$('bReload').addEventListener('click', () => loadModels(true));
+prov.addEventListener('change', () => { put('prov', prov.value); mManual.value = ''; loadModels(false); });
+model.addEventListener('change', () => put('model.' + prov.value, model.value));
+bSend.addEventListener('click', send);
+const grow = () => { txt.style.height = 'auto'; txt.style.height = Math.min(txt.scrollHeight, 160) + 'px'; };
+txt.addEventListener('input', grow);
+txt.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
+$('mWrap').classList.add('on');
+
+fillProv(); loadModels(false); render();
+}
+</script>
+</body>
+</html>
