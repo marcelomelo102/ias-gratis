@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IAs grátis</title>
-<meta name="description" content="Chat para conversar com Gemini, OpenRouter (modelos grátis), Groq e outros provedores compatíveis com OpenAI, usando suas próprias chaves.">
+<meta name="description" content="Chat para conversar com Gemini, OpenRouter (modelos grátis), Groq, Mistral, Cerebras, Cohere, Puter e outros provedores compatíveis com OpenAI, usando suas próprias chaves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -147,6 +147,25 @@ const P = {
     steps: 'Crie a conta, abra API Keys e toque em "Create API Key". O plano grátis tem limite por minuto e por dia.',
     fallback: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
   },
+  mistral: {
+    name: 'Mistral', kind: 'openai', base: 'https://api.mistral.ai/v1', untested: true,
+    keyUrl: 'https://console.mistral.ai/api-keys',
+    steps: 'Crie a conta e ative o plano grátis "Experiment" (pede um celular para confirmar, não pede cartão). Depois abra API Keys, toque em "New key" e copie a chave, que só aparece uma vez. No plano grátis o Mistral pode usar as mensagens para treinar os modelos dele.',
+    fallback: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest', 'ministral-8b-latest']
+  },
+  cerebras: {
+    name: 'Cerebras (teste 30 dias)', kind: 'openai', base: 'https://api.cerebras.ai/v1', untested: true,
+    keyUrl: 'https://cloud.cerebras.ai',
+    steps: 'Não é grátis para sempre: a conta nova ganha 5 dólares de crédito que valem 30 dias, e o Cerebras pede um cartão para liberar o teste. Depois disso, só pagando. Na conta, abra API Keys e crie uma chave.',
+    fallback: ['qwen-3.8-27b', 'gpt-oss-120b', 'inkling-2-small']
+  },
+  cohere: {
+    name: 'Cohere', kind: 'openai', base: 'https://api.cohere.ai/compatibility/v1', untested: true,
+    modelsUrl: 'https://api.cohere.com/v1/models?endpoint=chat&page_size=1000',
+    keyUrl: 'https://dashboard.cohere.com/api-keys',
+    steps: 'Crie a conta. A chave de teste (Trial key) já é criada sozinha: abra API Keys e copie a que está em "Trial keys". Ela é grátis, com limite de 1.000 mensagens por mês.',
+    fallback: ['command-a-plus-05-2026', 'command-a-03-2025', 'command-r7b-12-2024']
+  },
   puter: {
     name: 'Puter (conta grátis)', kind: 'puter', nokey: true,
     steps: 'Não precisa de chave. Na primeira mensagem abre uma janela do Puter: entre ou crie a conta grátis. Cada conta tem um uso grátis limitado; passando dele, o Puter cobra de você, não do app. O programa do Puter só é carregado nesta página quando você escolhe o Puter.',
@@ -260,10 +279,14 @@ async function loadModels(force) {
       list = (j.data || []).filter(m => /:free$/.test(m.id) || (m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0 && m.id !== 'openrouter/auto'))
         .map(m => ({ id: m.id, label: (m.name || m.id).replace(/\s*\(free\)\s*$/i, '') + ' · grátis' }));
     } else {
-      const r = await fetch(p.base + '/models', { headers: { Authorization: 'Bearer ' + key } });
+      const r = await fetch(p.modelsUrl || p.base + '/models', { headers: { Authorization: 'Bearer ' + key } });
       if (!r.ok) throw new Error(await errText(r));
       const j = await r.json();
-      list = (j.data || []).filter(m => m.active !== false && !/whisper|tts|orpheus|guard|embed|playai|distil/i.test(m.id)).map(m => ({ id: m.id }));
+      const seen = new Set();
+      list = (j.data || j.models || []).map(m => ({ ...m, id: m.id || m.name }))
+        .filter(m => m.id && !seen.has(m.id) && seen.add(m.id))
+        .filter(m => m.active !== false && !(m.capabilities && m.capabilities.completion_chat === false) && !/whisper|tts|orpheus|guard|embed|playai|distil|moderation|ocr|transcri|rerank/i.test(m.id))
+        .map(m => ({ id: m.id }));
     }
     list.sort((a, b) => (a.label || a.id).localeCompare(b.label || b.id));
     if (list.length) { put('models.' + id, list); fillModels(list); }
@@ -355,7 +378,7 @@ async function send() {
       const net = e instanceof TypeError;
       a.err = true;
       a.text = (a.text ? a.text + '\n\n' : '') + (net
-        ? 'Não consegui falar com ' + p.name + '. Confira a internet. Se a internet está boa, este provedor pode não aceitar conversa direto do navegador' + (id === 'groq' ? ' (o Groq ainda não foi confirmado neste app); use o Gemini ou o OpenRouter.' : '.')
+        ? 'Não consegui falar com ' + p.name + '. Confira a internet. Se a internet está boa, este provedor pode não aceitar conversa direto do navegador' + (id === 'groq' ? ' (o Groq ainda não foi confirmado neste app); use o Gemini ou o OpenRouter.' : p.untested ? ' (' + p.name + ' ainda não foi confirmado neste app); use o Gemini ou o OpenRouter.' : '.')
         : 'Deu erro: ' + emsg(e) + (p.kind === 'puter' && /sign|auth|popup|cancel/i.test(emsg(e)) ? ' (Entre na conta Puter quando a janela abrir. Se nada abrir, permita janelas pop-up para este site no Chrome.)' : ''));
     }
   } finally {
@@ -368,7 +391,7 @@ async function send() {
 function drawKeys() {
   $('keys').innerHTML = Object.entries(P).map(([id, p]) => p.nokey
     ? '<div class="box"><h3>' + esc(p.name) + '</h3><p>' + esc(p.steps) + '</p></div>' :
-    '<div class="box"><h3>' + esc(p.name) + '</h3><p>' + esc(p.steps) + '</p><p><a href="' + p.keyUrl + '" target="_blank" rel="noopener noreferrer">Criar chave no site oficial</a></p>' +
+    '<div class="box"><h3>' + esc(p.name) + '</h3><p>' + esc(p.steps) + '</p>' + (p.untested ? '<p class="note">Ainda não confirmado: este provedor pode não aceitar conversa direto do navegador. Se der erro de conexão, use outro.</p>' : '') + '<p><a href="' + p.keyUrl + '" target="_blank" rel="noopener noreferrer">Criar chave no site oficial</a></p>' +
     '<label for="k_' + id + '">Chave</label><input id="k_' + id + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + (keyOf(id) ? 'Chave salva. Cole outra para trocar.' : 'Cole a chave aqui') + '">' +
     '<div class="row"><button class="pbtn" type="button" data-save="' + id + '">Salvar</button><button class="pbtn" type="button" data-del="' + id + '">Apagar</button><span class="ok" id="ok_' + id + '">' + (keyOf(id) ? 'Chave salva' : '') + '</span></div></div>').join('');
 }
