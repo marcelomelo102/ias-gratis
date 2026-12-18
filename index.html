@@ -146,11 +146,29 @@ const P = {
     keyUrl: 'https://console.groq.com/keys',
     steps: 'Crie a conta, abra API Keys e toque em "Create API Key". O plano grátis tem limite por minuto e por dia.',
     fallback: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+  },
+  puter: {
+    name: 'Puter (conta grátis)', kind: 'puter', nokey: true,
+    steps: 'Não precisa de chave. Na primeira mensagem abre uma janela do Puter: entre ou crie a conta grátis. Cada conta tem um uso grátis limitado; passando dele, o Puter cobra de você, não do app. O programa do Puter só é carregado nesta página quando você escolhe o Puter.',
+    fallback: ['gpt-6-luna', 'claude-sonnet-4-6', 'gemini-3.5-flash-lite']
   }
 };
 const custom = () => { const c = get('custom', null); return c && c.url ? { name: c.name || 'Outro provedor', kind: 'openai', base: c.url.replace(/\/+$/, ''), custom: true } : null; };
 const provs = () => { const o = { ...P }; const c = custom(); if (c) o.custom = c; return o; };
 const keyOf = id => id === 'custom' ? (get('custom', {}).key || '') : (get('key.' + id, '') || '');
+const hasKey = id => !!(P[id] && P[id].nokey) || !!keyOf(id);
+let puterP = null;
+function loadPuter() {
+  if (window.puter) return Promise.resolve(window.puter);
+  if (!puterP) puterP = new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'https://js.puter.com/v2/';
+    sc.onload = () => window.puter ? ok(window.puter) : no(new Error('o Puter não carregou'));
+    sc.onerror = () => { puterP = null; no(new Error('não consegui carregar o Puter; confira a internet')); };
+    document.head.appendChild(sc);
+  });
+  return puterP;
+}
+const emsg = e => (e && (e.message || (e.error && (e.error.message || e.error)) || e.code)) || String(e);
 
 // ---------- elementos ----------
 const $ = id => document.getElementById(id);
@@ -176,7 +194,7 @@ function emptyState() {
   const has = Object.keys(provs()).some(id => keyOf(id));
   chat.innerHTML = '<div class="empty"><h2>' + (has ? 'Pronto para conversar' : 'Comece colando uma chave') + '</h2>' +
     (has ? '<p>Escolha o provedor e o modelo lá em cima e escreva sua mensagem. Dá para trocar de modelo no meio da conversa.</p>'
-         : '<ol><li>Toque em <strong>Chaves</strong>.</li><li>Abra o link do provedor e crie uma chave grátis.</li><li>Cole a chave, toque em Salvar e volte.</li></ol><button class="pbtn" type="button" id="bStart">Colar minha chave</button>') + '</div>';
+         : '<ol><li>Toque em <strong>Chaves</strong>.</li><li>Abra o link do provedor e crie uma chave grátis.</li><li>Cole a chave, toque em Salvar e volte.</li></ol><p>Sem chave: escolha <strong>Puter (conta grátis)</strong> lá em cima e entre com uma conta Puter.</p><button class="pbtn" type="button" id="bStart">Colar minha chave</button>') + '</div>';
   const b = $('bStart'); if (b) b.addEventListener('click', openPanel);
 }
 function bubble(m, i) {
@@ -205,7 +223,7 @@ function render() {
 // ---------- listas de modelos ----------
 function fillProv() {
   const o = provs(), cur = get('prov', 'gemini');
-  prov.innerHTML = Object.entries(o).map(([id, p]) => '<option value="' + id + '">' + esc(p.name) + (keyOf(id) ? '' : ' (sem chave)') + '</option>').join('');
+  prov.innerHTML = Object.entries(o).map(([id, p]) => '<option value="' + id + '">' + esc(p.name) + (hasKey(id) ? '' : ' (sem chave)') + '</option>').join('');
   prov.value = o[cur] ? cur : 'gemini';
 }
 function fillModels(list, keep) {
@@ -216,14 +234,20 @@ function fillModels(list, keep) {
 }
 async function loadModels(force) {
   const id = prov.value, p = provs()[id], key = keyOf(id);
+  if (p.kind === 'puter') loadPuter().catch(() => {});
   const cache = get('models.' + id, null);
   if (cache && !force) { fillModels(cache); return; }
   fillModels((p.fallback || []).map(x => ({ id: x })));
-  if (!key && id !== 'openrouter') return;
+  if (!key && id !== 'openrouter' && p.kind !== 'puter') return;
   model.disabled = true;
   try {
     let list = [];
-    if (p.kind === 'gemini') {
+    if (p.kind === 'puter') {
+      const pt = await loadPuter();
+      const ms = await pt.ai.listModels();
+      list = (ms || []).filter(m => m && m.id && (!m.modalities || !m.modalities.output || [].concat(m.modalities.output).includes('text')))
+        .map(m => ({ id: m.id, label: (m.name ? m.name + ' · ' : '') + m.id + (/:free$/.test(m.id) ? ' · grátis' : '') }));
+    } else if (p.kind === 'gemini') {
       const r = await fetch(p.base + '/models?pageSize=1000', { headers: { 'x-goog-api-key': key } });
       if (!r.ok) throw new Error(await errText(r));
       const j = await r.json();
@@ -244,7 +268,7 @@ async function loadModels(force) {
     list.sort((a, b) => (a.label || a.id).localeCompare(b.label || b.id));
     if (list.length) { put('models.' + id, list); fillModels(list); }
   } catch (e) {
-    note('Não consegui buscar a lista de modelos de ' + p.name + ': ' + (e.message || e) + '. Fiquei com uma lista básica; você também pode digitar o nome do modelo.');
+    note('Não consegui buscar a lista de modelos de ' + p.name + ': ' + emsg(e) + '. Fiquei com uma lista básica; você também pode digitar o nome do modelo.');
   } finally { model.disabled = false; }
 }
 function note(t) { hist.push({ role: 'assistant', text: t, err: true, label: 'Aviso' }); put('hist', hist); render(); }
@@ -276,7 +300,7 @@ async function send() {
   if (busy) { busy.abort(); return; }
   const text = txt.value.trim(); if (!text) return;
   const id = prov.value, p = provs()[id], key = keyOf(id), mdl = curModel();
-  if (!key) { openPanel(); return; }
+  if (!hasKey(id)) { openPanel(); return; }
   if (!mdl) { note('Escolha ou digite um modelo.'); return; }
   txt.value = ''; grow();
   hist.push({ role: 'user', text });
@@ -291,7 +315,17 @@ async function send() {
   const show = () => { const now = Date.now(); if (now - last > 60) { last = now; body.innerHTML = md(a.text); chat.scrollTop = chat.scrollHeight; } };
   try {
     let r;
-    if (p.kind === 'gemini') {
+    if (p.kind === 'puter') {
+      const pt = window.puter || await loadPuter();
+      if (!pt.auth.isSignedIn()) { body.innerHTML = '<p class="note">Entre na sua conta Puter na janela que abriu…</p>'; await pt.auth.signIn(); }
+      const msgs = (sys.trim() ? [{ role: 'system', content: sys }] : []).concat(past.map(m => ({ role: m.role, content: m.text })));
+      const resp = await pt.ai.chat(msgs, { model: mdl, stream: true, signal: busy.signal });
+      for await (const part of resp) {
+        if (busy && busy.signal.aborted) { const ab = new Error('parado'); ab.name = 'AbortError'; throw ab; }
+        if (part && part.type === 'error') throw new Error(part.message || 'erro do Puter');
+        if (part && typeof part.text === 'string' && (!part.type || part.type === 'text')) { a.text += part.text; show(); }
+      }
+    } else if (p.kind === 'gemini') {
       const req = { contents: past.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] })) };
       if (sys.trim()) req.systemInstruction = { parts: [{ text: sys }] };
       r = await fetch(p.base + '/models/' + encodeURIComponent(mdl) + ':streamGenerateContent?alt=sse', {
@@ -322,7 +356,7 @@ async function send() {
       a.err = true;
       a.text = (a.text ? a.text + '\n\n' : '') + (net
         ? 'Não consegui falar com ' + p.name + '. Confira a internet. Se a internet está boa, este provedor pode não aceitar conversa direto do navegador' + (id === 'groq' ? ' (o Groq ainda não foi confirmado neste app); use o Gemini ou o OpenRouter.' : '.')
-        : 'Deu erro: ' + e.message);
+        : 'Deu erro: ' + emsg(e) + (p.kind === 'puter' && /sign|auth|popup|cancel/i.test(emsg(e)) ? ' (Entre na conta Puter quando a janela abrir. Se nada abrir, permita janelas pop-up para este site no Chrome.)' : ''));
     }
   } finally {
     busy = null; bSend.textContent = 'Enviar'; bSend.classList.remove('stop');
@@ -332,7 +366,8 @@ async function send() {
 
 // ---------- painel de chaves ----------
 function drawKeys() {
-  $('keys').innerHTML = Object.entries(P).map(([id, p]) =>
+  $('keys').innerHTML = Object.entries(P).map(([id, p]) => p.nokey
+    ? '<div class="box"><h3>' + esc(p.name) + '</h3><p>' + esc(p.steps) + '</p></div>' :
     '<div class="box"><h3>' + esc(p.name) + '</h3><p>' + esc(p.steps) + '</p><p><a href="' + p.keyUrl + '" target="_blank" rel="noopener noreferrer">Criar chave no site oficial</a></p>' +
     '<label for="k_' + id + '">Chave</label><input id="k_' + id + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + (keyOf(id) ? 'Chave salva. Cole outra para trocar.' : 'Cole a chave aqui') + '">' +
     '<div class="row"><button class="pbtn" type="button" data-save="' + id + '">Salvar</button><button class="pbtn" type="button" data-del="' + id + '">Apagar</button><span class="ok" id="ok_' + id + '">' + (keyOf(id) ? 'Chave salva' : '') + '</span></div></div>').join('');
